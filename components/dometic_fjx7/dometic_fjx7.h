@@ -106,6 +106,9 @@ class DometicFJX7 : public ble_client::BLEClientNode, public Component {
   uint32_t target_temp_milli_{22000};
   int32_t measured_temp_milli_{0};  // signed: cabin can be below 0 C
   uint32_t fan_speed_pct_{0};
+  bool fan_speed_pct_received_{false};   // a real 0x06 report has arrived
+  bool fan_speed_pct_published_{false};
+  uint32_t last_fan_speed_pct_{0};       // last value actually published
   bool interior_light_state_{false};
   bool exterior_light_state_{false};
   bool sleep_active_{false};

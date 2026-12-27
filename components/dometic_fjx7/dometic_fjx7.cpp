@@ -216,6 +216,7 @@ void DometicFJX7::handle_report_(const uint8_t *data, uint16_t length) {
       break;
     case DDM_PARAM_FAN_SPEED_PCT:
       this->fan_speed_pct_ = value;
+      this->fan_speed_pct_received_ = true;
       this->publish_fan_speed_pct_();
       break;
     case DDM_PARAM_INTERIOR_LIGHT:
@@ -257,10 +258,20 @@ void DometicFJX7::handle_report_(const uint8_t *data, uint16_t length) {
 // (seen on an FJX7: 100 % for hours with the AC off), so a graph or an
 // automation reading the sensor would think the fan is still running.
 // Publish 0 while the AC is off, and the reported value again once it is on.
+// Nothing is published until the unit has sent a real 0x06 report: power is
+// subscribed first, so a boot with the AC running would otherwise show a false
+// 0, and a model that never reports 0x06 would show 0 instead of unknown.
 void DometicFJX7::publish_fan_speed_pct_() {
-  if (this->fan_speed_pct_sensor_ == nullptr)
+  if (this->fan_speed_pct_sensor_ == nullptr || !this->fan_speed_pct_received_)
     return;
-  this->fan_speed_pct_sensor_->publish_state(this->power_ ? (float) this->fan_speed_pct_ : 0.0f);
+  uint32_t pct = this->power_ ? this->fan_speed_pct_ : 0;
+  // Skip if unchanged: this runs on both the power and the percentage report,
+  // and every parameter is reported again on each 30 s poll.
+  if (this->fan_speed_pct_published_ && pct == this->last_fan_speed_pct_)
+    return;
+  this->fan_speed_pct_published_ = true;
+  this->last_fan_speed_pct_ = pct;
+  this->fan_speed_pct_sensor_->publish_state((float) pct);
 }
 
 // ---- Climate ----
